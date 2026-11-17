@@ -1,0 +1,15 @@
+{
+  "name": "voice-task-control-plane",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reliable task delegation from a realtime voice agent to a coding agent: exactly-once, steerable, cancellable, fail-closed.",
+  "scripts": {
+    "test": "node --test",
+    "replay": "node src/replay.mjs fixtures/scenarios.json",
+    "verify": "npm test && npm run replay"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

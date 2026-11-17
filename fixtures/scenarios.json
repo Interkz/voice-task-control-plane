@@ -1,0 +1,138 @@
+[
+  {
+    "id": "stop-speaking-is-not-cancellation",
+    "intent": "Inspect the repository and run the relevant tests.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "say", "text": "Hold on, stop talking for a second." }
+    ],
+    "expect": {
+      "operation": { "status": "running", "revision": 1, "deliveryState": "not_ready" },
+      "backend": { "starts": 1, "steers": 0, "cancels": 0 },
+      "live": { "stops": 1 }
+    }
+  },
+  {
+    "id": "explicit-cancel-is-idempotent",
+    "intent": "Run the test suite.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "say", "text": "Cancel that task." },
+      { "type": "say", "text": "Cancel that task." }
+    ],
+    "expect": {
+      "operation": { "status": "cancelled", "revision": 1, "deliveryState": "pending" },
+      "backend": { "starts": 1, "steers": 0, "cancels": 1 }
+    }
+  },
+  {
+    "id": "correction-steers-existing-turn",
+    "intent": "Review the repository.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "say", "text": "Actually, focus on the failing tests first." },
+      { "type": "complete", "revision": "current" },
+      { "type": "deliver" }
+    ],
+    "expect": {
+      "operation": { "status": "completed", "revision": 2, "deliveryState": "delivered" },
+      "backend": { "starts": 1, "steers": 1, "cancels": 0 },
+      "live": { "events": 1 },
+      "durable": { "writes": 1 }
+    }
+  },
+  {
+    "id": "stale-completion-cannot-win",
+    "intent": "Review all files.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "say", "text": "Instead, review only the changed files." },
+      { "type": "complete", "revision": 1 }
+    ],
+    "expect": {
+      "operation": { "status": "running", "revision": 2, "deliveryState": "not_ready" },
+      "backend": { "starts": 1, "steers": 1, "cancels": 0 },
+      "durable": { "writes": 0 }
+    }
+  },
+  {
+    "id": "duplicate-delegation-dispatches-once",
+    "intent": "Run a bounded repository check.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "duplicate_delegate" }
+    ],
+    "expect": {
+      "operation": { "status": "running", "revision": 1 },
+      "backend": { "starts": 1, "steers": 0, "cancels": 0 }
+    }
+  },
+  {
+    "id": "status-question-does-not-dispatch",
+    "intent": "Inspect the current task state.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "say", "text": "What's happening?" }
+    ],
+    "expect": {
+      "operation": { "status": "running", "revision": 1 },
+      "backend": { "starts": 1, "steers": 0, "cancels": 0 }
+    }
+  },
+  {
+    "id": "approval-gates-dispatch",
+    "intent": "Perform an identity-bound external action.",
+    "steps": [
+      { "type": "delegate", "approvalRequired": true },
+      { "type": "approve" }
+    ],
+    "expect": {
+      "operation": { "status": "running", "revision": 1 },
+      "backend": { "starts": 1, "steers": 0, "cancels": 0 }
+    }
+  },
+  {
+    "id": "disconnect-still-gets-durable-return",
+    "intent": "Finish the requested local analysis.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "complete", "revision": "current" },
+      { "type": "disconnect" },
+      { "type": "deliver_pending" }
+    ],
+    "expect": {
+      "operation": { "status": "completed", "deliveryState": "delivered" },
+      "live": { "connected": false, "events": 0 },
+      "durable": { "writes": 1 }
+    }
+  },
+  {
+    "id": "append-ack-is-not-delivery",
+    "intent": "Prepare a verified result.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "complete", "revision": "current" },
+      { "type": "append_ack" }
+    ],
+    "expect": {
+      "operation": { "status": "completed", "deliveryState": "pending" },
+      "live": { "events": 0 },
+      "durable": { "writes": 0 }
+    }
+  },
+  {
+    "id": "delivery-is-idempotent",
+    "intent": "Return one verified result.",
+    "steps": [
+      { "type": "delegate" },
+      { "type": "complete", "revision": "current" },
+      { "type": "deliver" },
+      { "type": "deliver" }
+    ],
+    "expect": {
+      "operation": { "status": "completed", "deliveryState": "delivered" },
+      "live": { "events": 1 },
+      "durable": { "writes": 1 }
+    }
+  }
+]
