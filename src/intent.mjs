@@ -1,14 +1,20 @@
+// Classifies only operation-control speech about an already running task.
+// New work is never created here: it starts from an explicit client-delegation
+// event. The patterns are deliberately narrow. When in doubt the utterance is
+// "conversation", because a missed correction costs one repeat while a false
+// one silently rewrites the user's task.
+
+const CANCEL_TASK = [
+  /\b(?:cancel|abort|kill) (?:that|this|the|my)?\s*(?:task|work|job|operation|request)\b/i,
+  /\bstop (?:that|this|the|my) (?:task|work|job|operation|request)\b/i,
+  /\bdon['’]?t (?:continue|finish|run) (?:that|this|the)?\s*(?:task|work|job|operation|request)\b/i,
+];
+
 const STOP_SPEAKING = [
   /\bstop (?:talking|speaking)\b/i,
   /\bbe quiet\b/i,
-  /\bhold on\b/i,
+  /^\s*hold on\b/i,
   /\bpause (?:speaking|your voice|the audio)\b/i,
-];
-
-const CANCEL_TASK = [
-  /\b(?:cancel|abort) (?:that|this|the)?\s*(?:task|work|job|operation)\b/i,
-  /\bstop (?:that|this|the) (?:task|work|job|operation)\b/i,
-  /\bdon['’]?t continue (?:that|this|the)?\s*(?:task|work|job|operation)\b/i,
 ];
 
 const STATUS = [
@@ -18,37 +24,28 @@ const STATUS = [
   /\bgive me (?:a )?status\b/i,
 ];
 
-const STEER = [
-  /^\s*(?:actually|instead|correction|change of plan)\b/i,
-  /\bfocus on\b/i,
-  /\bnot .+;?\s*(?:use|do|make|focus)\b/i,
-];
+// A correction must open with an explicit marker and carry an instruction.
+const STEER = /^\s*(?:actually|instead|correction|change of plan|scratch that)\b[\s,:;.-]*(\S.{2,})$/i;
 
-/**
- * Classifies only operation-control speech. New work is created from an
- * explicit GPT-Live client delegation, not from arbitrary transcript deltas.
- */
 export function classifyControlIntent(text) {
   const normalized = String(text ?? "").trim();
   if (!normalized) return { kind: "conversation", text: normalized };
 
-  // Yielding the conversational floor is deliberately checked before task
-  // cancellation. "Stop talking" must never become "stop the work".
-  if (STOP_SPEAKING.some((pattern) => pattern.test(normalized))) {
-    return { kind: "stop_speaking", text: normalized };
-  }
-
+  // Cancellation names the work explicitly, so it is checked first: in
+  // "Hold on, cancel the task" the cancel must not be lost to "hold on".
+  // The controller also stops speech when it cancels.
   if (CANCEL_TASK.some((pattern) => pattern.test(normalized))) {
     return { kind: "cancel_task", text: normalized };
   }
-
+  // Yielding the conversational floor never touches the work.
+  if (STOP_SPEAKING.some((pattern) => pattern.test(normalized))) {
+    return { kind: "stop_speaking", text: normalized };
+  }
   if (STATUS.some((pattern) => pattern.test(normalized))) {
     return { kind: "status", text: normalized };
   }
-
-  if (STEER.some((pattern) => pattern.test(normalized))) {
+  if (STEER.test(normalized)) {
     return { kind: "steer_task", text: normalized };
   }
-
   return { kind: "conversation", text: normalized };
 }

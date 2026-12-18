@@ -4,8 +4,10 @@ import { createInterface } from "node:readline";
 /**
  * Minimal JSON-RPC client for `codex app-server --stdio`.
  *
- * It intentionally exposes start/steer/cancel only. Permissions, workspace,
- * model, and effort remain explicit inputs rather than hidden global defaults.
+ * It intentionally exposes start/steer/cancel only. The model and the agent's
+ * approval policy must be chosen by the caller; the only built-in defaults
+ * are the conservative ones: writes confined to the task's working directory
+ * and network access off.
  */
 export class CodexAppServerBackend {
   #command;
@@ -19,17 +21,16 @@ export class CodexAppServerBackend {
   constructor({
     command = "codex",
     args = ["app-server", "--stdio"],
-    defaults = {},
+    model,
+    approvalPolicy,
+    effort = "medium",
+    networkAccess = false,
   } = {}) {
+    if (!model) throw new Error("model is required.");
+    if (!approvalPolicy) throw new Error("approvalPolicy is required (for example \"on-request\" or \"never\").");
     this.#command = command;
     this.#args = args;
-    this.#defaults = {
-      model: "gpt-5.6-sol",
-      effort: "high",
-      approvalPolicy: "never",
-      networkAccess: false,
-      ...defaults,
-    };
+    this.#defaults = { model, effort, approvalPolicy, networkAccess };
   }
 
   async connect() {
@@ -49,7 +50,7 @@ export class CodexAppServerBackend {
     });
 
     await this.#call("initialize", {
-      clientInfo: { name: "voice-reliability-spine", title: "Voice Reliability Spine", version: "0.1.0" },
+      clientInfo: { name: "voice-task-control-plane", title: "Voice task control plane", version: "0.1.0" },
     });
     this.#send({ method: "initialized", params: {} });
     return this;
@@ -67,7 +68,7 @@ export class CodexAppServerBackend {
       cwd,
       approvalPolicy: this.#defaults.approvalPolicy,
       personality: "friendly",
-      serviceName: "voice_reliability_spine",
+      serviceName: "voice_task_control_plane",
     });
     const threadId = threadResponse.thread.id;
     const turnResponse = await this.#call("turn/start", {
